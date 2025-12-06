@@ -1,15 +1,15 @@
 const express = require("express");
 const cors = require("cors");
+require("dotenv").config();
 
 const app = express();
-const port = 8080;
+const port = process.env.PORT || 8080;
 
 app.use(cors());
 app.use(express.json());
 
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
-const uri =
-  "mongodb+srv://resturantUser:4qkCyipHTtdMRyZa@cluster0.fbeug99.mongodb.net/?appName=Cluster0";
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.fbeug99.mongodb.net/?appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
@@ -25,22 +25,28 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
     const restaurantDB = client.db("restaurantDB");
-    const productCollection = restaurantDB.collection("productCollection");
-
-    // Send a ping to confirm a successful connection
-    await client.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!"
-    );
+    const productCollection = restaurantDB.collection("productsCollection");
 
     app.get("/product", async (req, res) => {
-      const result = await productCollection.find({}).toArray();
+      const query = req.query.email ? { sellerEmail: req.query.email } : {};
+      const result = await productCollection.find(query).toArray();
+      res.send(result);
+    });
+
+    app.get("/latest", async (req, res) => {
+      const result = await productCollection
+        .find({})
+        .sort({ created_At: -1 })
+        .limit(4)
+        .toArray();
+
       res.send(result);
     });
     app.get("/product/:id", async (req, res) => {
       const { id } = req.params;
       const query = { _id: new ObjectId(id) };
       const result = await productCollection.findOne(query);
+
       res.send(result);
     });
     app.post("/product", async (req, res) => {
@@ -70,9 +76,4 @@ async function run() {
 }
 run().catch(console.dir);
 
-app.listen(port, () => {
-  console.log(`Server listening at http://localhost:${port}`);
-});
-
-//4qkCyipHTtdMRyZa
-//resturantUser
+app.listen(port);
